@@ -3,10 +3,12 @@ from sqlalchemy import text
 from sqlalchemy.orm import Session
 import os
 import uuid
+import json
 
 from .db import get_db
 from packages.core.extract_text import extract_text_from_pdf
 from packages.core.chunk_text import chunk_text
+from packages.core.embeddings import generate_embedding
 
 app = FastAPI(title="ClauseLens AI")
 
@@ -61,16 +63,32 @@ async def upload_doc(
     chunks = chunk_text(extracted_text, max_chars=900, overlap_chars=120)
 
     for idx, chunk in enumerate(chunks):
-        db.execute(
+        chunk_result = db.execute(
             text("""
             INSERT INTO chunks (document_id, chunk_index, chunk_text, source_meta)
             VALUES (:document_id, :chunk_index, :chunk_text, CAST(:source_meta AS JSONB))
+            RETURNING id
             """),
             {
                 "document_id": document_id,
                 "chunk_index": idx,
                 "chunk_text": chunk,
-                "source_meta": "{}"
+                "source_meta": json.dumps({})
+            }
+        )
+
+        chunk_id = chunk_result.fetchone()[0]
+
+        vector = generate_embedding(chunk)
+
+        db.execute(
+            text("""
+            INSERT INTO chunk_embeddings (chunk_id, embedding)
+            VALUES (:chunk_id, :embedding)
+            """),
+            {
+                "chunk_id": chunk_id,
+                "embedding": vector
             }
         )
 
@@ -80,5 +98,6 @@ async def upload_doc(
         "document_id": document_id,
         "message": "File uploaded successfully",
         "text_length": len(extracted_text),
-        "chunks_created": len(chunks)
+        "chunks_created": len(chunks),
+        "embeddings_created": len(chunks)
     }

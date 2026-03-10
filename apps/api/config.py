@@ -7,6 +7,7 @@ class Settings(BaseSettings):
     POSTGRES_HOST: str = "localhost"
     POSTGRES_PORT: int = 5433
     REDIS_PORT: int
+    OPENAI_API_KEY: str
 
     @property
     def database_url(self) -> str:
