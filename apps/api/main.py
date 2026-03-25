@@ -9,6 +9,7 @@ from .db import get_db
 from packages.core.extract_text import extract_text_from_pdf
 from packages.core.chunk_text import chunk_text
 from packages.core.embeddings import generate_embedding
+from packages.core.retrieval import retrieve_similar_chunks
 
 app = FastAPI(title="ClauseLens AI")
 
@@ -100,4 +101,18 @@ async def upload_doc(
         "text_length": len(extracted_text),
         "chunks_created": len(chunks),
         "embeddings_created": len(chunks)
+    }
+
+@app.get("/docs/{document_id}/search")
+def search_document(
+    document_id: int,
+    query: str,
+    db: Session = Depends(get_db)
+):
+    results = retrieve_similar_chunks(db, document_id, query, top_k=5)
+
+    return {
+        "document_id": document_id,
+        "query": query,
+        "results": results
     }
